@@ -12,6 +12,7 @@ classic Windows console).
 """
 import argparse
 import getpass
+import json
 import os
 import subprocess
 import sys
@@ -211,6 +212,7 @@ class VaultCLI:
             "7": ("Replace a compromised key with a new one", self.replace_compromised),
             "8": ("Back up my keystores", self.backup),
             "9": ("Restore a keystore from a backup", self.restore),
+            "10": ("Show a keystore as stored on disk and test its password", self.show_keystore_on_disk),
         })
 
     def create_user(self):
@@ -234,6 +236,31 @@ class VaultCLI:
             self.info(f"    fingerprint {row['public_key_fingerprint']}")
             self.info(f"    created {row['created_at']}   expires {row['expires_at'] or 'never'}")
         self.info("(Metadata is readable without the password; it is authenticated when the key is unlocked.)")
+
+    def show_keystore_on_disk(self):
+        name = self.choose_user()
+        kind = self.choose_kind()
+        info = self.app.keystore_on_disk(name, kind)
+        self.title(f"{kind.upper()} KEYSTORE OF {name} - AS STORED ON DISK")
+        self.info(f"File: {info['path']}  ({info['size']} bytes)")
+        for line in json.dumps(info["shown"], indent=2).splitlines():
+            self.info(f"  {line}")
+        kdf = info["kdf"]
+        self.info()
+        (self.fail if info["plaintext_key_present"] else self.ok)(
+            "Plaintext private key in the file: " + ("YES" if info["plaintext_key_present"] else "NO"))
+        self.ok(f"Private key stored only encrypted: {info['encrypted_bytes']} bytes of AES-256-GCM ciphertext + 16-byte tag")
+        self.ok(f"Key derived from the password with {kdf['algorithm']}, {kdf['iterations']:,} iterations, random salt")
+        self.ok("format, version, metadata and kdf_parameters are authenticated as AAD: editing them breaks unlocking")
+        if not self.ask_yes_no("Test unlocking it with a password now?", default=True):
+            return
+        password = self.ask_password(f"Password of {name}")
+        try:
+            fp = self.app.unlock_check(name, kind, password)
+        except VaultError as e:
+            self.fail(f"Access denied -> {type(e).__name__}: {e}")
+            return
+        self.ok(f"Correct password: key unlocked in memory only for this check ({fp[:30]}...)")
 
     def publish_keys(self):
         name = self.choose_user()

@@ -75,7 +75,8 @@ python vault_cli.py --home other_dir    # a separate set of users
 
 ```text
 1. Users and keys            create a user, show keys/fingerprints, publish public keys, change password,
-                             rotate a key, mark a key as compromised, replace it, back up, restore
+                             rotate a key, mark a key as compromised, replace it, back up, restore,
+                             show a keystore as stored on disk and test its password
 2. Contacts                  import a contact's public keys (fingerprints shown and checked), list, revoke
 3. Send a file               encrypt any file for trusted contacts, sign, leave the package in shared/
 4. Receive / open a file     6 visible checks, then the file is saved in your inbox
@@ -111,6 +112,14 @@ Notes:
 * Each package is accepted once per recipient; opening it again is detected as a possible replay and requires explicit confirmation.
 * `vault_home/` is ignored by Git: do not use the repository to exchange keys or packages.
 * If a contact rotates or replaces a key, they send the new `.pub.json`; importing it shows a *key changed* warning that is accepted only after confirming the new fingerprint.
+
+### Non-interactive example session
+
+```bash
+python examples/example_session.py
+```
+
+Runs the complete flow without the menu: three users, key exchange with fingerprint confirmation, a file sent to two recipients with the six verification steps printed, and three rejected attempts (tampered copy, replay, wrong sender). Use `--home my_folder` to keep the result and open it later with `python vault_cli.py --home my_folder`.
 
 ### Quick scripted demo
 
@@ -202,7 +211,8 @@ Cryptography/
 ├── tests/                               # Unit tests (one module at a time)
 │   └── integration/                     # Integration tests (several modules, real files, the menu)
 ├── docs/                                # Final and security documentation, D1-D6, images
-├── examples/                            # demo.py
+├── examples/                            # example_session.py (non-interactive), demo.py, sample file
+├── keys/                                # Key handling policy only: private keys are NEVER committed
 ├── scripts/                             # setup.(sh|bat), run_tests.(sh|bat)
 └── README.md
 ```
@@ -211,9 +221,9 @@ Cryptography/
 
 | What | Command | Tests |
 |---|---|---|
-| Everything (unit + integration) | `python -m unittest discover -s tests -v` | 168 |
-| Only integration tests | `python -m unittest discover -s tests/integration -t . -v` | 64 |
-| Without installing the project | `sh scripts/run_tests.sh` / `scripts\run_tests.bat` | 168 |
+| Everything (unit + integration) | `python -m unittest discover -s tests -v` | 209 |
+| Only integration tests | `python -m unittest discover -s tests/integration -t . -v` | 69 |
+| Without installing the project | `sh scripts/run_tests.sh` / `scripts\run_tests.bat` | 209 |
 
 GitHub Actions runs every test on Python 3.10–3.13 on each push and pull request to `main`. The tests use 1,000 PBKDF2 iterations only to run fast; the program always uses 600,000. The catalog of every test is in [`docs/FINAL_DOCUMENTATION.md`](docs/FINAL_DOCUMENTATION.md#11-testing).
 
@@ -226,4 +236,5 @@ GitHub Actions runs every test on Python 3.10–3.13 on each push and pull reque
 | `test_keystore_hardening.py` | No overwrite, KDF bounds, malformed files, file errors, password policy, verified backups |
 | `test_trust_store.py` | Trust establishment, key-change detection, rotation, revocation |
 | `test_replay_guard.py` | Freshness window and replay cache |
-| `integration/` | End-to-end sharing, attacks on stored packages, key lifecycle, trust and replay, every menu use case, the attack lab and the menu driven with scripted input |
+| `test_security_requirements.py` | One class per security requirement: AEAD usage, nonce handling, AAD protection, signature verification before decryption, secure key storage, fail-closed behavior, input validation, canonicalization |
+| `integration/` | End-to-end sharing, attacks on stored packages, key lifecycle, trust and replay, every menu use case, the attack lab, the menu driven with scripted input and the example scripts |

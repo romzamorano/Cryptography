@@ -219,6 +219,22 @@ class TestKeyLifecycleInApp(AppTestCase):
         with self.assertRaises(KeystoreError):
             self.app.restore("Bob", "encryption", enc, PASSWORDS["Carol"], overwrite=True)
 
+    def test_keystore_on_disk_shows_only_encrypted_key(self):
+        """What the menu shows as 'stored on disk': encrypted key, KDF parameters, no plaintext key."""
+        info = self.app.keystore_on_disk("Bob", "encryption")
+        self.assertFalse(info["plaintext_key_present"])
+        self.assertEqual(info["kdf"]["algorithm"], "PBKDF2HMAC-SHA256")
+        self.assertGreater(info["encrypted_bytes"], 100)
+        self.assertTrue(info["shown"]["encrypted_private_key"].endswith("..."))
+        self.assertEqual(set(info["shown"]), {"format", "version", "metadata", "kdf_parameters",
+                                              "nonce", "encrypted_private_key", "tag"})
+
+    def test_unlock_check_with_correct_and_wrong_password(self):
+        self.assertEqual(self.app.unlock_check("Bob", "signing", PASSWORDS["Bob"]),
+                         self.app.fingerprints("Bob")["signing"])
+        with self.assertRaises(KeystoreAuthError):
+            self.app.unlock_check("Bob", "signing", "not bob's passphrase")
+
     def test_change_password(self):
         self.app.change_password("Bob", "encryption", PASSWORDS["Bob"], "bob brand new passphrase")
         with self.assertRaises(KeystoreAuthError):

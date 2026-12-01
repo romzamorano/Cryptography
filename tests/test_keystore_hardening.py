@@ -25,6 +25,11 @@ from vault.keystore import MAX_ITERATIONS, SecureKeyStore, public_key_fingerprin
 TEST_ITERATIONS = 1000
 
 
+def _read(path) -> bytes:
+    with open(path, "rb") as f:
+        return f.read()
+
+
 class _Base(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -60,11 +65,11 @@ class _Base(unittest.TestCase):
 class TestNoAccidentalOverwrite(_Base):
 
     def test_creating_over_existing_keystore_is_refused(self):
-        original = open(self.path, "rb").read()
+        original = _read(self.path)
         other = ec.generate_private_key(ec.SECP256R1())
         with self.assertRaises(KeystoreExistsError):
             self.keystore.encrypt_and_save_key(other, self.password, "Alice", "P-256", self.path)
-        self.assertEqual(open(self.path, "rb").read(), original)       # untouched
+        self.assertEqual(_read(self.path), original)       # untouched
         self.assertEqual(self.unlock().private_numbers().private_value, self.key.private_numbers().private_value)
 
     def test_explicit_overwrite_is_allowed(self):
@@ -132,7 +137,7 @@ class TestMalformedKeystores(_Base):
             "binary": os.urandom(200),
             "not_utf8": b"\xff\xfe{}",
             "json_list": b"[]",
-            "truncated": open(self.path, "rb").read()[:100],
+            "truncated": _read(self.path)[:100],
             "too_large": b" " * (70 * 1024),
             "duplicated_keys": b'{"format": 1, "format": 2}',
         }
@@ -229,7 +234,7 @@ class TestBackupAndRecovery(_Base):
         second = self.keystore.backup_keystore(self.path, usb)      # same second -> new name
         self.assertNotEqual(first, second)
         for backup in (first, second):
-            self.assertEqual(open(backup, "rb").read(), open(self.path, "rb").read())
+            self.assertEqual(_read(backup), _read(self.path))
 
     def test_restore_verifies_expected_fingerprint(self):
         """Key-identity verification: a valid backup of ANOTHER key is refused."""

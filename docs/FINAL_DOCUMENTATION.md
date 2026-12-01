@@ -81,6 +81,7 @@ vault_cli.py --> src/vault/cli.py (menu) --> src/vault/app.py (use cases) --> cr
 | `src/vault/trust_store.py` | `TrustStore`: trusted public keys of each contact, public-key bundles, key-change detection, revocation. |
 | `src/vault/replay_guard.py` | `ReplayGuard`: freshness window and cache of received packages. |
 | `src/vault/errors.py` | Exception hierarchy: every error is a `VaultError` (a `ValueError`). |
+| `examples/example_session.py` | Non-interactive example of the complete flow (users, key exchange, sharing, verification, failure handling). |
 | `examples/demo.py` | Short scripted demonstration of the cryptography (used in D4). |
 
 The menu contains no security logic: every use case lives in `src/vault/app.py`, which is what the automated tests exercise. The project uses the standard *src layout*: `pyproject.toml` declares the package and `requirements.txt` installs it in editable mode.
@@ -428,6 +429,7 @@ python vault_cli.py
 | 1.5 | Rotate a key | Old key retired; contacts must accept the change |
 | 1.6 / 1.7 | Mark a key as compromised / replace it | Compromised keys always refused; new key published |
 | 1.8 / 1.9 | Back up / restore | Verified copy; restore checks password, integrity and identity |
+| 1.10 | Show a keystore as stored on disk and test its password | Shows that only the encrypted key is stored (KDF parameters, nonce, tag, authenticated header); unlocking requires the right password |
 | 2.1 | Import a contact's public keys | Fingerprints shown and optionally checked; key-change detection |
 | 2.2 / 2.3 | List / revoke contacts | Permanent revocation |
 | 3 | Send a file (any type, up to 100 MiB) | Trusted recipients only; expected fingerprint; 4 visible steps |
@@ -442,7 +444,9 @@ A typical session (also described in the README):
 2. Send a file from one to the other (3) and inspect the package (5).
 3. Receive it (4): the six checks appear in green. Receive it again: rejected as a replay at step 4.
 4. Run the attack lab (6 → A): 17/17 attacks blocked.
-5. Run the tests (7): 168 tests, OK.
+5. Run the tests (7): 209 tests, OK.
+
+The same flow runs without the menu with `python examples/example_session.py`.
 
 ---
 
@@ -500,8 +504,8 @@ Size and value limits: input files up to 100 MiB, up to 256 recipients, labels u
 
 | What | Command | Tests |
 |---|---|---|
-| Everything | `python -m unittest discover -s tests -v` | 168 |
-| Integration tests only | `python -m unittest discover -s tests/integration -t . -v` | 64 |
+| Everything | `python -m unittest discover -s tests -v` | 209 |
+| Integration tests only | `python -m unittest discover -s tests/integration -t . -v` | 69 |
 | One file | `python -m unittest tests.test_trust_store -v` | — |
 
 GitHub Actions runs all the tests on every push and pull request to `main`. Tests use 1,000 PBKDF2 iterations only to run fast; the program always uses 600,000 (checked by `test_default_kdf_parameters`). One or two permission tests are skipped on Windows (they only apply to POSIX file permissions).
@@ -522,15 +526,17 @@ GitHub Actions runs all the tests on every push and pull request to `main`. Test
 | `test_key_management.py` | 21 | Correct / wrong password, ten keystore modifications, backup → restore, stolen keystore, KDF downgrade, defaults, `0600`, `getpass`, key identity, rotation, compromise, expiration, verified restore |
 | `test_keystore_hardening.py` | 19 | No overwrite; huge iteration counts rejected in under one second; corrupted KDF parameters; malformed JSON, Base64 and fields; file errors; password policy; backups never overwritten; restore with expected fingerprint |
 | `test_trust_store.py` | 16 | Bundles; expected fingerprints; key-substitution detection; rotation (retired keys); permanent revocation; corrupted trust store |
+| `test_security_requirements.py` | 36 | One class per requirement of the final delivery: AEAD usage, nonce handling, AAD protection, signature verification before decryption, secure key storage, fail-closed behavior, input validation, canonicalization |
 | `test_replay_guard.py` | 9 | Accepted once; persistent cache; old and future packages rejected; clock tolerance; pruning; stable identifier; corrupted cache does not disable the protection |
 | `integration/test_file_sharing_flow.py` | 7 | End-to-end sharing with keystores and real files: identical output, no plaintext on disk, binary / 1 MiB / empty files, three recipients, outsider rejected without writing a file, a fresh container each time |
 | `integration/test_attack_scenarios.py` | 7 | Every field of a stored package modified on disk; truncated / empty / random files; Eve re-signing with her keystore key; file from another sender; stolen keystore; Eve's key on Bob's entry |
 | `integration/test_key_lifecycle_flow.py` | 8 | Rotation with old and new files; compromised and expired keys; backup → restore → old file opens; tampered backup; password change; identity kept after restore |
 | `integration/test_trust_and_replay_flow.py` | 11 | Trusted exchange; unknown sender; key substitution; fingerprint mismatch; revoked sender / recipient; sender rotation; replay; per-recipient cache; stale package; tampered package not recorded |
-| `integration/test_app_flow.py` | 22 | Every use case of the menu: folder layout, duplicate user, weak password, invalid names, reported steps, nothing written on failure, replay and explicit re-open, path traversal, rotation, compromise, backup/restore, password change |
+| `integration/test_app_flow.py` | 24 | Every use case of the menu: folder layout, duplicate user, weak password, invalid names, reported steps, nothing written on failure, replay and explicit re-open, path traversal, rotation, compromise, backup/restore, password change |
 | `integration/test_attack_lab.py` | 4 | All 17 attack-lab scenarios blocked by the expected defense, before decryption |
-| `integration/test_cli_menu.py` | 5 | A full session typed into the menu (create users, exchange keys, send, receive, replay, inspect), invalid options, weak password and the complete attack lab |
-| **Total** | **168** | 104 unit + 64 integration |
+| `integration/test_examples.py` | 2 | `examples/example_session.py` runs end to end with the expected results; `examples/demo.py` imports |
+| `integration/test_cli_menu.py` | 6 | A full session typed into the menu (create users, exchange keys, send, receive, replay, inspect), invalid options, weak password and the complete attack lab |
+| **Total** | **209** | 140 unit + 69 integration |
 
 ---
 
@@ -587,6 +593,8 @@ GitHub Actions runs all the tests on every push and pull request to `main`. Test
 ## 14. Appendix: complete list of tests
 
 Generated from the code. The description is the test's docstring when it has one; otherwise the test name describes what it verifies.
+
+
 
 
 
@@ -692,6 +700,47 @@ Generated from the code. The description is the test's docstring when it has one
 | `test_small_clock_difference_tolerated` |  |
 | `test_stale_error_is_a_replay_error` |  |
 
+### `tests/test_security_requirements.py` (36)
+
+| Test | Description |
+|---|---|
+| `test_ciphertext_moved_to_another_header_rejected` | Swapping the encrypted body between two packages fails: the AAD differs. |
+| `test_header_fields_bound_to_ciphertext` |  |
+| `test_keystore_header_is_aad` |  |
+| `test_ambiguous_representations_rejected` |  |
+| `test_but_any_value_change_breaks_it` | ...while changing a single character of a value does. |
+| `test_canonical_json_is_deterministic` |  |
+| `test_non_ascii_file_name_round_trip` |  |
+| `test_one_fingerprint_per_key_whatever_the_encoding` |  |
+| `test_output_file_names_have_one_safe_spelling` |  |
+| `test_reformatted_keystore_still_unlocks` |  |
+| `test_reformatted_package_still_verifies` | Key order, indentation and escaping of the stored JSON do not matter... |
+| `test_algorithm_and_tag_size` |  |
+| `test_authentication_failure_never_returns_plaintext` |  |
+| `test_every_aes_key_is_256_bits` |  |
+| `test_round_trip_for_every_recipient` |  |
+| `test_wrong_tag_rejected` |  |
+| `test_corrupted_replay_cache_blocks_instead_of_disabling` |  |
+| `test_corrupted_trust_store_blocks` |  |
+| `test_failures_write_nothing_and_record_nothing` |  |
+| `test_missing_key_material_denies_access` |  |
+| `test_unknown_version_or_algorithm_rejected` |  |
+| `test_invalid_names` |  |
+| `test_malformed_capsule` |  |
+| `test_malformed_packages` |  |
+| `test_oversized_keystore_rejected` |  |
+| `test_fresh_file_key_per_file` | Each DEK encrypts exactly one file, so a (key, nonce) pair can never repeat. |
+| `test_nonce_is_96_bits_and_never_repeats` |  |
+| `test_nonce_of_wrong_length_rejected` |  |
+| `test_wrap_nonces_and_ephemeral_keys_unique_per_recipient` |  |
+| `test_owner_only_permissions` |  |
+| `test_private_key_never_stored_in_plaintext` |  |
+| `test_production_kdf_parameters` |  |
+| `test_wrong_password_and_no_overwrite` |  |
+| `test_app_does_not_unlock_private_key_for_forged_package` | In the application, a forged package is rejected before asking the keystore for the key. |
+| `test_no_key_unwrapping_when_signature_fails` |  |
+| `test_wrong_sender_key_rejected_before_decryption` |  |
+
 ### `tests/test_signatures.py` (11)
 
 | Test | Description |
@@ -729,17 +778,19 @@ Generated from the code. The description is the test's docstring when it has one
 | `test_re_importing_same_keys_is_unchanged` |  |
 | `test_unknown_contact` |  |
 
-### `tests/integration/test_app_flow.py` (22)
+### `tests/integration/test_app_flow.py` (24)
 
 | Test | Description |
 |---|---|
 | `test_backup_and_restore_with_expected_identity` |  |
 | `test_change_password` |  |
 | `test_compromised_key_then_replacement` |  |
+| `test_keystore_on_disk_shows_only_encrypted_key` | What the menu shows as 'stored on disk': encrypted key, KDF parameters, no plaintext key. |
 | `test_restore_of_another_users_backup_refused` |  |
 | `test_rotation_keeps_old_files_and_requires_contacts_to_accept` |  |
 | `test_rotation_of_compromised_key_refused` |  |
 | `test_signing_rotation_old_files_still_verify` |  |
+| `test_unlock_check_with_correct_and_wrong_password` |  |
 | `test_failed_step_is_reported_and_nothing_written` |  |
 | `test_inspect_shows_header_without_plaintext` |  |
 | `test_multiple_recipients` |  |
@@ -777,15 +828,23 @@ Generated from the code. The description is the test's docstring when it has one
 | `test_6_eve_cannot_use_her_keystore_on_bobs_entry` | Eve copies Bob's wrapped key entry and tries to open it with her own (valid) keystore. |
 | `test_7_vault_moved_between_folders_still_verifies` | The untrusted channel only moves bytes: a copied/renamed .vault still opens for Bob. |
 
-### `tests/integration/test_cli_menu.py` (5)
+### `tests/integration/test_cli_menu.py` (6)
 
 | Test | Description |
 |---|---|
 | `test_attack_lab_run_all_from_menu` |  |
 | `test_full_session_send_receive_replay_inspect` |  |
 | `test_invalid_options_and_cancel_do_not_crash` |  |
+| `test_keystore_on_disk_and_password_check_in_menu` | Users and keys -> 10: the keystore as stored on disk, then a correct and a wrong password. |
 | `test_weak_password_refused_in_menu` |  |
 | `test_wrong_expected_sender_is_rejected_in_menu` |  |
+
+### `tests/integration/test_examples.py` (2)
+
+| Test | Description |
+|---|---|
+| `test_demo_script_imports` |  |
+| `test_example_session_end_to_end` |  |
 
 ### `tests/integration/test_file_sharing_flow.py` (7)
 
