@@ -117,6 +117,16 @@ class TestCliMenu(unittest.TestCase):
         self.assertIn("WeakPasswordError", out)
         self.assertNotIn("User Carol created", out)
 
+    def test_keystore_on_disk_and_password_check_in_menu(self):
+        """Users and keys -> 10: the keystore as stored on disk, then a correct and a wrong password."""
+        self.create_users()
+        code, out = ScriptedCLI(self.home, ["1", "10", "1", "1", "y", "", "10", "1", "1", "y", "", "0", "", "0"],
+                                ["alice menu passphrase", "wrong passphrase!!"]).run()
+        self.assertIn("AS STORED ON DISK", out)
+        self.assertIn("Plaintext private key in the file: NO", out)
+        self.assertIn("Correct password: key unlocked", out)
+        self.assertIn("Access denied -> KeystoreAuthError", out)
+
     def test_attack_lab_run_all_from_menu(self):
         code, out = ScriptedCLI(self.home, ["6", "", "", "A", "", "0", "", "0"], []).run()
         self.assertIn("17/17 attacks blocked.", out)
