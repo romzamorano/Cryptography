@@ -10,3 +10,7 @@ build/
 dist/
 .venv/
 venv/
+
+# Never commit key material: keys/ only contains its README
+keys/*
+!keys/README.md
