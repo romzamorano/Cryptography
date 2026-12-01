@@ -131,12 +131,15 @@ Sources: the instructor's reviews of D1–D6, the team's internal code review, a
 
 ## 6. Security requirements and evidence
 
-| Requirement | Implementation | Tests |
-|---|---|---|
-| Correct AEAD usage | AES-256-GCM via `cryptography`'s `AESGCM`; tag verified before any plaintext is returned | `test_2_modified_ciphertext_rejected`, `test_tampered_ciphertext_behind_valid_signature_releases_no_plaintext` |
-| Proper nonce handling | 96-bit `os.urandom` nonce per encryption; fresh DEK per file; exact length checks | `test_each_file_uses_a_fresh_file_key_and_nonce`, `test_unique_salt_and_nonce` |
-| AAD protection | Package header and keystore header as AAD | `test_3_modified_metadata_rejected`, `test_3_modified_keystore_failure` |
-| Signature verification before decryption | `decrypt_file` calls `verify_container` first | `test_11_signature_verified_before_decryption` |
-| Secure key storage | Encrypted keystores, authenticated header, `0600`, no overwrite | `test_5_stolen_keystore_alone_cannot_decrypt`, `TestNoAccidentalOverwrite` |
-| Fail-closed behavior | Any failed check stops the flow; nothing written or recorded; corrupted state raises errors | `test_failed_step_is_reported_and_nothing_written`, `test_corrupted_cache_does_not_disable_protection` |
-| Input validation | Strict parsers for packages, capsules, keystores, bundles and names | `TestMalformedContainers`, `TestMalformedKeystores`, `test_malformed_bundles_rejected` |
+Every requirement has a dedicated test class in [`tests/test_security_requirements.py`](../tests/test_security_requirements.py), in addition to the tests of each module.
+
+| Requirement | Implementation | Dedicated test class | Other tests |
+|---|---|---|---|
+| Correct AEAD usage | AES-256-GCM via `cryptography`'s `AESGCM`; 256-bit keys; tag verified before any plaintext is returned | `TestCorrectAEADUsage` | `test_2_modified_ciphertext_rejected`, `test_tampered_ciphertext_behind_valid_signature_releases_no_plaintext` |
+| Proper nonce handling | 96-bit `os.urandom` nonce per encryption; fresh DEK per file; exact length checks | `TestNonceHandling` | `test_each_file_uses_a_fresh_file_key_and_nonce`, `test_unique_salt_and_nonce` |
+| AAD protection | Package header and keystore header as AAD | `TestAADProtection` | `test_3_modified_metadata_rejected`, `test_3_modified_keystore_failure` |
+| Signature verification before decryption | `decrypt_file` calls `verify_container` first; the application does not unlock the private key for a forged package | `TestSignatureVerificationBeforeDecryption` | `test_11_signature_verified_before_decryption` |
+| Secure key storage | Encrypted keystores, authenticated header, `0600`, no overwrite | `TestSecureKeyStorage` | `test_5_stolen_keystore_alone_cannot_decrypt`, `TestNoAccidentalOverwrite` |
+| Fail-closed behavior | Any failed check stops the flow; nothing written or recorded; corrupted state raises errors | `TestFailClosed` | `test_failed_step_is_reported_and_nothing_written`, `test_corrupted_cache_does_not_disable_protection` |
+| Input validation | Strict parsers for packages, capsules, keystores, bundles and names | `TestInputValidation` | `TestMalformedContainers`, `TestMalformedKeystores`, `test_malformed_bundles_rejected` |
+| Canonicalization | Canonical JSON, strict parsing and single encodings (§3) | `TestCanonicalization` | `test_wrong_field_types_and_values`, `test_malformed_files_rejected` |
