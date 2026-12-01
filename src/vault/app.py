@@ -18,6 +18,8 @@ Folder layout (all inside `home`, default ./vault_home):
         ├── replay_cache.json        <- packages already received
         └── inbox/                   <- decrypted files
 """
+import base64
+import json
 import os
 import re
 import time
@@ -166,6 +168,35 @@ class VaultApp:
                 rows.append(dict(self.keystore.read_metadata(os.path.join(self.retired_dir(name), f)),
                                  file=f"retired/{f}"))
         return rows
+
+    def keystore_on_disk(self, name: str, kind: str) -> dict:
+        """
+        What is really stored on disk for a private key (for demonstrations): the keystore JSON
+        with long values shortened, and checks showing that no plaintext key is present.
+        """
+        path = self.key_path(name, kind)
+        self.keystore.read_metadata(path)                     # validates the file first
+        with open(path, "rb") as f:
+            raw = f.read()
+        data = json.loads(raw.decode("utf-8"))
+        shown = json.loads(json.dumps(data))
+        shown["metadata"]["public_key"] = shown["metadata"]["public_key"][27:67] + "..."
+        shown["encrypted_private_key"] = shown["encrypted_private_key"][:40] + "..."
+        return {
+            "path": path,
+            "size": len(raw),
+            "shown": shown,
+            "plaintext_key_present": b"PRIVATE KEY" in raw,
+            "encrypted_bytes": len(base64.b64decode(data["encrypted_private_key"])),
+            "kdf": data["kdf_parameters"],
+        }
+
+    def unlock_check(self, name: str, kind: str, password: str) -> str:
+        """Unlocks a private key with the password (nothing else is done) and returns its fingerprint."""
+        key = self.keystore.load_and_decrypt_key(self.key_path(name, kind), password, allow_inactive=True)
+        fp = SecureEncryptionModule.key_fingerprint(key.public_key())
+        del key
+        return fp
 
     def publish_bundle(self, name: str) -> str:
         data = export_public_bundle(name, self.public_key(name, "encryption"), self.public_key(name, "signing"))
