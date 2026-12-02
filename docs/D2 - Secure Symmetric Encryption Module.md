@@ -1,5 +1,7 @@
 # Deliverable 2 (D2): Core Cryptographic Module Implementation
 
+> **Deliverable document.** Kept as it was delivered, with the corrections made after the instructor's feedback. File paths refer to the final repository (`src/vault/`, `tests/`, `examples/`). The complete description of the final system is in [`FINAL_DOCUMENTATION.md`](FINAL_DOCUMENTATION.md).
+
 **Branch:** `feature/d2-crypto-module`
 
 > **Note:** This document describes the D2 implementation as it exists in the `feature/d2-crypto-module` branch (single owner, binary container, D2 tests). In `main`, the module was extended in D3 (hybrid encryption, a fresh file key per file) and D5 (signed JSON container), and `tests/test_crypto.py` now contains the D3 tests.
@@ -9,12 +11,12 @@
 For **Deliverable 2**, we designed and implemented the core symmetric cryptographic engine of the **Secure Digital Document Vault**. Instead of relying on legacy unauthenticated modes (such as AES-CBC, which are vulnerable to padding oracle and ciphertext manipulation attacks), this module implements **Authenticated Encryption with Associated Data (AEAD)** using **AES-256-GCM** (Galois/Counter Mode).
 
 The implementation is divided into two main components:
-1. **`vault/crypto_module.py` (`SecureEncryptionModule`):** The cryptographic engine responsible for key generation, nonce management, authenticated file/data encryption, metadata binding, and fail-safe decryption.
+1. **`src/vault/crypto_module.py` (`SecureEncryptionModule`):** The cryptographic engine responsible for key generation, nonce management, authenticated file/data encryption, metadata binding, and fail-safe decryption.
 2. **`tests/test_crypto.py`:** An adversarial unit test suite that validates both functional correctness and cryptographic failure modes under tampering attacks.
 
 ---
 
-## 1. Core Cryptographic Engine (`vault/crypto_module.py`)
+## 1. Core Cryptographic Engine (`src/vault/crypto_module.py`)
 
 The `SecureEncryptionModule` class encapsulates all low-level cryptographic primitives using Python's `cryptography` library (`AESGCM`), preventing misuse of keys and nonces across the application.
 
@@ -110,12 +112,12 @@ AES-GCM nonces in this project are **random** 96-bit values (`os.urandom(12)`), 
 
 ## 6. Current Implementation (final system)
 
-The single-key D2 module described above was replaced by the hybrid module in `vault/crypto_module.py` (see [`D3-Hybrid_Encryption.md`](D3-Hybrid_Encryption.md#update-for-the-final-system-container-v6)). The D2 feedback was addressed there:
+The single-key D2 module described above was replaced by the hybrid module in `src/vault/crypto_module.py` (see [`D3-Hybrid_Encryption.md`](D3-Hybrid_Encryption.md#update-for-the-final-system-container-v6)). The D2 feedback was addressed there:
 
 | D2 feedback | Where it is addressed |
 |---|---|
-| Documentation did not match the code | This document now refers to `vault/crypto_module.py`, `SecureEncryptionModule` and the current tests. |
+| Documentation did not match the code | This document now refers to `src/vault/crypto_module.py`, `SecureEncryptionModule` and the current tests. |
 | Explicit container validation | `SecureEncryptionModule.parse_container()` validates every field (types, lengths, Base64, versions, algorithms, recipient entries) before any cryptographic operation. |
-| Broad exception handler | Replaced by specific exceptions in `vault/errors.py` (`ContainerFormatError`, `SignatureError`, `AccessDeniedError`, `IntegrityError`, `RecipientError`), raised `from None` so internal details are not exposed. |
+| Broad exception handler | Replaced by specific exceptions in `src/vault/errors.py` (`ContainerFormatError`, `SignatureError`, `AccessDeniedError`, `IntegrityError`, `RecipientError`), raised `from None` so internal details are not exposed. |
 | Tests for modified AAD, nonces, ciphertext, malformed containers | `tests/test_signatures.py` and `tests/test_ecies_validation.py`. |
 | Nonce uniqueness and per-key limits | Section 5 above. |

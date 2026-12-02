@@ -1,5 +1,7 @@
 # D1 - Architecture & Threat Model
 
+> **Deliverable document.** Kept as it was delivered, with the corrections made after the instructor's feedback. File paths refer to the final repository (`src/vault/`, `tests/`, `examples/`). The complete description of the final system is in [`FINAL_DOCUMENTATION.md`](FINAL_DOCUMENTATION.md).
+
 ## 1. System Overview
 
 **Problem to Solve**

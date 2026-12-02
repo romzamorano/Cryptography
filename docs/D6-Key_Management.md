@@ -1,8 +1,10 @@
 # Deliverable 6 — Secure Key Management
 
+> **Deliverable document.** Kept as it was delivered, with the corrections made after the instructor's feedback. File paths refer to the final repository (`src/vault/`, `tests/`, `examples/`). The complete description of the final system is in [`FINAL_DOCUMENTATION.md`](FINAL_DOCUMENTATION.md).
+
 **Security goal:** private keys must remain confidential and usable only by authorized users, **even if storage is compromised**.
 
-D2–D5 already encrypt (AES-256-GCM), share (ECIES P-256) and authenticate (Ed25519) files. All of that collapses if a private key is exposed, so D6 adds a password-protected **keystore** (`vault/keystore.py`) that protects the two private keys each user owns:
+D2–D5 already encrypt (AES-256-GCM), share (ECIES P-256) and authenticate (Ed25519) files. All of that collapses if a private key is exposed, so D6 adds a password-protected **keystore** (`src/vault/keystore.py`) that protects the two private keys each user owns:
 
 | Key | Algorithm | Used for | Keystore file |
 |---|---|---|---|
@@ -228,7 +230,7 @@ The protection is only as strong as the password. PBKDF2 makes every guess expen
 | KDF choice | Justified in §3 (PBKDF2 vs scrypt vs Argon2id). Iterations bounded: minimum 600,000 (downgrade) and maximum 10,000,000 (DoS). | `TestKdfParameterBounds` |
 | Password policy | Length ≥ 12, common-password list, not only digits, ≥ 5 distinct characters, no simple sequences. | `TestPasswordPolicy` |
 | Backup and recovery | Backups are verified byte-by-byte after copying and never overwrite each other. `restore_keystore(..., expected_fingerprint=...)` checks the password, integrity **and the identity of the key** before copying; nothing is written if any check fails. | `TestBackupAndRecovery` |
-| Failure handling | Specific exceptions in `vault/errors.py`: `KeystoreFormatError` (malformed JSON, Base64, fields, KDF parameters, oversized files), `KeystoreAuthError` (wrong password / tampering), `KeystoreNotFoundError`, `KeystoreExistsError`, `WeakPasswordError`, `KeyRevokedError`, `KeyInactiveError`. All raised `from None`. | `TestMalformedKeystores` |
+| Failure handling | Specific exceptions in `src/vault/errors.py`: `KeystoreFormatError` (malformed JSON, Base64, fields, KDF parameters, oversized files), `KeystoreAuthError` (wrong password / tampering), `KeystoreNotFoundError`, `KeystoreExistsError`, `WeakPasswordError`, `KeyRevokedError`, `KeyInactiveError`. All raised `from None`. | `TestMalformedKeystores` |
 
 ### Offline password-guessing threat
 

@@ -43,7 +43,7 @@ vault_cli.py -> src/vault/cli.py (menu) -> src/vault/app.py (use cases) -> crypt
                                                                          -> errors.py         (specific exceptions)
 ```
 
-More diagrams (hybrid encryption, send and receive flows, key lifecycle) are in [`docs/diagrams/`](docs/diagrams/README.md).
+More diagrams (AES-GCM internals, hybrid encryption, send and receive flows, key lifecycle) are in [`docs/diagrams/`](docs/diagrams/README.md).
 
 **Trust boundaries:** each user's local environment (`vault_home/users/<name>/`: keystores, contacts, replay cache) is trusted; the shared folder (`vault_home/shared/`) and the published public keys (`vault_home/public/`) are not.
 
@@ -65,6 +65,20 @@ Alternatively, the setup scripts create a virtual environment, install everythin
 sh scripts/setup.sh        # Linux / macOS
 scripts\setup.bat          # Windows
 ```
+
+### Linux notes
+
+On most current Linux distributions (Debian 12+, Ubuntu 23.04+, Fedora, Arch) the command is `python3` instead of `python`, and installing packages system-wide with `pip` is blocked (`externally-managed-environment`). Use a virtual environment, which `scripts/setup.sh` creates for you:
+
+```bash
+sudo apt install python3-venv      # Debian / Ubuntu, only if "venv" is missing
+python3 -m venv .venv
+. .venv/bin/activate               # from now on `python` and `pip` work in this terminal
+pip install -r requirements.txt
+python vault_cli.py
+```
+
+Activate the environment again (`. .venv/bin/activate`) every time you open a new terminal. The `.venv/` folder is ignored by Git.
 
 ## Usage examples
 

@@ -4,7 +4,11 @@
 # and runs the test suite.  Usage (from the repository root):  sh scripts/setup.sh
 set -e
 cd "$(dirname "$0")/.."
-python3 -m venv .venv
+if ! python3 -m venv .venv; then
+  echo "Could not create the virtual environment."
+  echo "On Debian/Ubuntu install it with:  sudo apt install python3-venv"
+  exit 1
+fi
 . .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
