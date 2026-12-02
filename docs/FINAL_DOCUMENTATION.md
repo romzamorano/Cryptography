@@ -200,6 +200,15 @@ vault_home/                         (ignored by Git)
 | **PBKDF2-HMAC-SHA256** | Deriving the key that encrypts each private key from the user's password | 600,000 iterations (default and minimum), maximum 10,000,000; 16-byte salt; 32-byte output | NIST SP 800-132, RFC 8018; seen in class; one cost parameter, easy to validate; 600,000 is the OWASP value | Argon2id / scrypt are memory-hard (better against GPUs); Argon2id requires a recent `cryptography` release; the format allows migrating |
 | **OS CSPRNG** (`os.urandom`) | File keys, nonces, salts, ephemeral keys | — | Cryptographically secure randomness | Python's `random`: predictable |
 
+**How AES-GCM works (CTR + GHASH).** AES-GCM combines two parts that use the same key:
+
+* **Encryption (AES in counter mode):** AES encrypts the counter blocks `N||2, N||3, …` to produce a keystream, which is XORed with the plaintext. This gives confidentiality.
+* **Authentication (GHASH):** a hash key `H = AES_K(0¹²⁸)` is derived from the key. GHASH treats the AAD and the ciphertext (plus their lengths) as a polynomial over GF(2¹²⁸): each 16-byte block is XORed into an accumulator, which is then multiplied by `H`. The result is masked with `AES_K(N||1)` to give the 128-bit tag.
+* **Decryption** recomputes GHASH and compares the tags **before** releasing any plaintext, so a single changed bit in the AAD, the ciphertext, the nonce or the tag is detected.
+* This is also why a repeated nonce is catastrophic: it reuses the keystream (leaking `P1 ⊕ P2`) and lets an attacker recover `H` and forge tags. The vault avoids it with a fresh key for every file.
+
+![AES-GCM internals: CTR encryption and GHASH authentication](diagrams/aes_gcm_ghash.png)
+
 ### 4.2 Design decisions
 
 ![Hybrid encryption](diagrams/hybrid_encryption.png)
@@ -318,6 +327,18 @@ It is validated before use: strict Base64, exactly 125 bytes, `0x04` prefix and 
 2. Two key pairs are generated: **P-256** (encryption) and **Ed25519** (signing).
 3. Each private key is encrypted in its keystore: PBKDF2 (600,000 iterations, random salt) → AES key → AES-256-GCM with the header as AAD.
 4. The public-key bundle is published and the user is added to their own contacts.
+
+**Keys of each user.** Every user has exactly **two key pairs**; the other keys of the system are derived or temporary:
+
+| Key | Algorithm | Purpose | Where it lives |
+|---|---|---|---|
+| Encryption key pair | ECDH on **P-256** | Unwrapping the file keys (DEK) sent to this user | Private: `users/<name>/keys/encryption.json` (encrypted); public: bundle `public/<name>.pub.json` |
+| Signing key pair | **Ed25519** | Signing every package this user sends | Private: `users/<name>/keys/signing.json` (encrypted); public: same bundle |
+| Keystore key (KEK) | PBKDF2-HMAC-SHA256 → 256-bit AES key | Encrypting the two private keys with AES-256-GCM | Never stored: derived from the password each time |
+| File key (DEK) | Random 256-bit AES key | Encrypting one file with AES-256-GCM | Only inside each package, wrapped for every recipient |
+| Ephemeral key pair | P-256, one per recipient and file | ECIES key wrap (ECDH + HKDF + AES-GCM) | Public half inside the 125-byte capsule; private half discarded |
+
+After a rotation the old key pair is kept as `retired` (in `keys/retired/`) only to open old files.
 
 ### 6.2 Establish trust (exchange public keys)
 
