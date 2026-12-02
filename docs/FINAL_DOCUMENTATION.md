@@ -62,6 +62,8 @@ Users need to exchange files through a storage location or channel that is **not
 
 ### 2.1 Modules
 
+![Architecture and trust boundaries](diagrams/architecture.png)
+
 ```text
 vault_cli.py --> src/vault/cli.py (menu) --> src/vault/app.py (use cases) --> crypto_module.py  (AES-GCM, ECIES, Ed25519)
                                                                           --> keystore.py       (encrypted private keys)
@@ -200,6 +202,8 @@ vault_home/                         (ignored by Git)
 
 ### 4.2 Design decisions
 
+![Hybrid encryption](diagrams/hybrid_encryption.png)
+
 | Decision | Explanation |
 |---|---|
 | **Hybrid encryption** | Public-key cryptography is slow and limited in size; symmetric cryptography is fast. The file is encrypted once with AES and only its 32-byte key is protected with each recipient's public key. |
@@ -324,17 +328,7 @@ It is validated before use: strict Base64, exactly 125 bytes, `0x04` prefix and 
 
 ### 6.3 Send a file
 
-```mermaid
-sequenceDiagram
-    participant A as Alice (sender)
-    participant TS as Alice's trust store
-    participant KS as Alice's keystore
-    participant S as shared/ (untrusted)
-    A->>TS: 1. Resolve recipients: trusted P-256 key + expected fingerprint
-    A->>KS: 2. Unlock Ed25519 signing key (password, PBKDF2 + AES-GCM)
-    Note over A: 3. New DEK + nonce, encrypt file ONCE (AES-256-GCM, header as AAD)<br/>For each recipient: ephemeral key -> ECDH -> HKDF(ctx) -> AES-GCM(DEK)
-    A->>S: 4. Sign everything with Ed25519 and store the .vault
-```
+![Send flow](diagrams/send_flow.png)
 
 | Step | What happens | Failure |
 |---|---|---|
@@ -345,22 +339,7 @@ sequenceDiagram
 
 ### 6.4 Receive a file
 
-```mermaid
-sequenceDiagram
-    participant B as Bob (recipient)
-    participant S as shared/ (untrusted)
-    participant TS as Bob's trust store
-    participant RG as Bob's replay cache
-    participant KS as Bob's keystore
-    S->>B: .vault package
-    Note over B: 1. Strict structure check
-    B->>TS: 2. Is the declared signer a trusted key of the expected sender?
-    Note over B: 3. Verify Ed25519 signature
-    B->>RG: 4. Fresh (<= 30 days) and never received before?
-    Note over B: 5. Find MY entry by the fingerprint of my key
-    B->>KS: 6. Unlock my key -> ECDH + HKDF -> KEK -> unwrap DEK -> AES-GCM decrypt
-    Note over B: Save in inbox/ (sanitized name, no overwrite), then record in the replay cache
-```
+![Receive flow](diagrams/receive_flow.png)
 
 | Step | Check | Error if it fails |
 |---|---|---|
@@ -376,6 +355,8 @@ The file is written **only if all six steps succeed**: inside `inbox/`, with a s
 ---
 
 ## 7. Key management
+
+![Key lifecycle](diagrams/key_lifecycle.png)
 
 ### 7.1 Own keys (keystore)
 
