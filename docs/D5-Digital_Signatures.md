@@ -1,6 +1,7 @@
 # Cryptography — Secure Digital Document Vault (Deliverable 5: Digital Signatures)
 
-This is the repository for the development of the Cryptography project.
+> **Deliverable document.** Kept as it was delivered, with the corrections made after the instructor's feedback. File paths refer to the final repository (`src/vault/`, `tests/`, `examples/`). The complete description of the final system is in [`FINAL_DOCUMENTATION.md`](FINAL_DOCUMENTATION.md).
+
 
 The team consists of:
 * Carballo Ramírez Hanny
@@ -112,7 +113,7 @@ The `signer_id` is only an identifier: it is never trusted by itself, because an
 * The signature is the raw **64-byte Ed25519 signature defined in RFC 8032** (`R || S`).
 * It is stored inside the JSON container encoded in **standard Base64 (RFC 4648, §4)**, the same encoding already used for binary values in D3.
 * Binary fields (`nonce`, `ciphertext`, `tag`, `signature`) are decoded in **strict mode** (`validate=True`) and their lengths are checked (nonce = 12, tag = 16, signature = 64 bytes).
-* Signing keys are exported as **PEM / PKCS#8** (private) and **PEM / SubjectPublicKeyInfo** (public), as shown in `demo.py`.
+* Signing keys are exported as **PEM / PKCS#8** (private) and **PEM / SubjectPublicKeyInfo** (public), as shown in `examples/demo.py`.
 
 ---
 
@@ -213,7 +214,7 @@ python -m unittest discover -s tests -v
 
 ## Trust Establishment, Revocation and Replay Protection (final system)
 
-These additions answer the D5 recommendations: document how signing keys become trusted, and address key revocation and replay protection. Implemented in `vault/trust_store.py` and `vault/replay_guard.py`.
+These additions answer the D5 recommendations: document how signing keys become trusted, and address key revocation and replay protection. Implemented in `src/vault/trust_store.py` and `src/vault/replay_guard.py`.
 
 ### 1. How a signing key becomes trusted
 

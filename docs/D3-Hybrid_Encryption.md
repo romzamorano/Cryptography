@@ -1,6 +1,7 @@
 # Cryptography — Secure Digital Document Vault (Deliverable 3: Hybrid Encryption)
 
-This is the repository for the development of the Cryptography project.
+> **Deliverable document.** Kept as it was delivered, with the corrections made after the instructor's feedback. File paths refer to the final repository (`src/vault/`, `tests/`, `examples/`). The complete description of the final system is in [`FINAL_DOCUMENTATION.md`](FINAL_DOCUMENTATION.md).
+
 
 > **Note:** This document describes the container as it was delivered in D3. Since D5, the container is a signed JSON document; the current format is described in [`D5-Digital_Signatures.md`](D5-Digital_Signatures.md#container-format-d5). The final hardened version (recipient fingerprints, fixed-size capsules, context binding) is described in [Update for the Final System](#update-for-the-final-system-container-v6).
 
@@ -102,17 +103,12 @@ Each recipient's `encrypted_key` (decoded from Base64) follows the binary ECIES 
 
 ## Repository Structure
 
+In the final repository the D3 code lives in these files (the complete structure is in the main [README](../README.md#repository-structure)):
+
 ```text
-Cryptography/
-├── .github/
-│   └── workflows/
-│       └── python-tests.yml   # Automated CI workflow running unit tests on push/PR
-├── vault/
-│   └── crypto_module.py       # Hybrid encryption engine (SecureEncryptionModule)
-├── tests/
-│   └── test_crypto.py         # Adversarial unit test suite for D3 requirements
-├── requirements.txt           # Project dependencies (cryptography, pytest)
-└── README.md                  # Project documentation and security analysis
+src/vault/crypto_module.py   # Hybrid encryption engine (SecureEncryptionModule)
+tests/test_crypto.py         # Unit tests for the D3 requirements
+tests/test_ecies_validation.py  # Tests added after the D3 feedback (capsules, fingerprints, context binding)
 ```
 
 ---
@@ -136,7 +132,7 @@ python -m unittest discover -s tests -v
 
 ## Update for the Final System (container v6)
 
-This section describes how the D3 feedback was addressed in `vault/crypto_module.py`.
+This section describes how the D3 feedback was addressed in `src/vault/crypto_module.py`.
 
 ### Complete hybrid encryption workflow
 

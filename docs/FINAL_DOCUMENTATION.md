@@ -62,6 +62,8 @@ Users need to exchange files through a storage location or channel that is **not
 
 ### 2.1 Modules
 
+![Architecture and trust boundaries](diagrams/architecture.png)
+
 ```text
 vault_cli.py --> src/vault/cli.py (menu) --> src/vault/app.py (use cases) --> crypto_module.py  (AES-GCM, ECIES, Ed25519)
                                                                           --> keystore.py       (encrypted private keys)
@@ -198,7 +200,18 @@ vault_home/                         (ignored by Git)
 | **PBKDF2-HMAC-SHA256** | Deriving the key that encrypts each private key from the user's password | 600,000 iterations (default and minimum), maximum 10,000,000; 16-byte salt; 32-byte output | NIST SP 800-132, RFC 8018; seen in class; one cost parameter, easy to validate; 600,000 is the OWASP value | Argon2id / scrypt are memory-hard (better against GPUs); Argon2id requires a recent `cryptography` release; the format allows migrating |
 | **OS CSPRNG** (`os.urandom`) | File keys, nonces, salts, ephemeral keys | — | Cryptographically secure randomness | Python's `random`: predictable |
 
+**How AES-GCM works (CTR + GHASH).** AES-GCM combines two parts that use the same key:
+
+* **Encryption (AES in counter mode):** AES encrypts the counter blocks `N||2, N||3, …` to produce a keystream, which is XORed with the plaintext. This gives confidentiality.
+* **Authentication (GHASH):** a hash key `H = AES_K(0¹²⁸)` is derived from the key. GHASH treats the AAD and the ciphertext (plus their lengths) as a polynomial over GF(2¹²⁸): each 16-byte block is XORed into an accumulator, which is then multiplied by `H`. The result is masked with `AES_K(N||1)` to give the 128-bit tag.
+* **Decryption** recomputes GHASH and compares the tags **before** releasing any plaintext, so a single changed bit in the AAD, the ciphertext, the nonce or the tag is detected.
+* This is also why a repeated nonce is catastrophic: it reuses the keystream (leaking `P1 ⊕ P2`) and lets an attacker recover `H` and forge tags. The vault avoids it with a fresh key for every file.
+
+![AES-GCM internals: CTR encryption and GHASH authentication](diagrams/aes_gcm_ghash.png)
+
 ### 4.2 Design decisions
+
+![Hybrid encryption](diagrams/hybrid_encryption.png)
 
 | Decision | Explanation |
 |---|---|
@@ -315,6 +328,18 @@ It is validated before use: strict Base64, exactly 125 bytes, `0x04` prefix and 
 3. Each private key is encrypted in its keystore: PBKDF2 (600,000 iterations, random salt) → AES key → AES-256-GCM with the header as AAD.
 4. The public-key bundle is published and the user is added to their own contacts.
 
+**Keys of each user.** Every user has exactly **two key pairs**; the other keys of the system are derived or temporary:
+
+| Key | Algorithm | Purpose | Where it lives |
+|---|---|---|---|
+| Encryption key pair | ECDH on **P-256** | Unwrapping the file keys (DEK) sent to this user | Private: `users/<name>/keys/encryption.json` (encrypted); public: bundle `public/<name>.pub.json` |
+| Signing key pair | **Ed25519** | Signing every package this user sends | Private: `users/<name>/keys/signing.json` (encrypted); public: same bundle |
+| Keystore key (KEK) | PBKDF2-HMAC-SHA256 → 256-bit AES key | Encrypting the two private keys with AES-256-GCM | Never stored: derived from the password each time |
+| File key (DEK) | Random 256-bit AES key | Encrypting one file with AES-256-GCM | Only inside each package, wrapped for every recipient |
+| Ephemeral key pair | P-256, one per recipient and file | ECIES key wrap (ECDH + HKDF + AES-GCM) | Public half inside the 125-byte capsule; private half discarded |
+
+After a rotation the old key pair is kept as `retired` (in `keys/retired/`) only to open old files.
+
 ### 6.2 Establish trust (exchange public keys)
 
 1. Alice publishes her bundle; Bob imports it.
@@ -324,17 +349,7 @@ It is validated before use: strict Base64, exactly 125 bytes, `0x04` prefix and 
 
 ### 6.3 Send a file
 
-```mermaid
-sequenceDiagram
-    participant A as Alice (sender)
-    participant TS as Alice's trust store
-    participant KS as Alice's keystore
-    participant S as shared/ (untrusted)
-    A->>TS: 1. Resolve recipients: trusted P-256 key + expected fingerprint
-    A->>KS: 2. Unlock Ed25519 signing key (password, PBKDF2 + AES-GCM)
-    Note over A: 3. New DEK + nonce, encrypt file ONCE (AES-256-GCM, header as AAD)<br/>For each recipient: ephemeral key -> ECDH -> HKDF(ctx) -> AES-GCM(DEK)
-    A->>S: 4. Sign everything with Ed25519 and store the .vault
-```
+![Send flow](diagrams/send_flow.png)
 
 | Step | What happens | Failure |
 |---|---|---|
@@ -345,22 +360,7 @@ sequenceDiagram
 
 ### 6.4 Receive a file
 
-```mermaid
-sequenceDiagram
-    participant B as Bob (recipient)
-    participant S as shared/ (untrusted)
-    participant TS as Bob's trust store
-    participant RG as Bob's replay cache
-    participant KS as Bob's keystore
-    S->>B: .vault package
-    Note over B: 1. Strict structure check
-    B->>TS: 2. Is the declared signer a trusted key of the expected sender?
-    Note over B: 3. Verify Ed25519 signature
-    B->>RG: 4. Fresh (<= 30 days) and never received before?
-    Note over B: 5. Find MY entry by the fingerprint of my key
-    B->>KS: 6. Unlock my key -> ECDH + HKDF -> KEK -> unwrap DEK -> AES-GCM decrypt
-    Note over B: Save in inbox/ (sanitized name, no overwrite), then record in the replay cache
-```
+![Receive flow](diagrams/receive_flow.png)
 
 | Step | Check | Error if it fails |
 |---|---|---|
@@ -376,6 +376,8 @@ The file is written **only if all six steps succeed**: inside `inbox/`, with a s
 ---
 
 ## 7. Key management
+
+![Key lifecycle](diagrams/key_lifecycle.png)
 
 ### 7.1 Own keys (keystore)
 

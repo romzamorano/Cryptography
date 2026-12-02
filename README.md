@@ -27,7 +27,7 @@ The **Secure Digital Document Vault** is a command-line application to exchange 
 
 ## System architecture
 
-![Hybrid Encryption Architecture](docs/images/architecture_d3.png)
+![Architecture and trust boundaries](docs/diagrams/architecture.png)
 
 1. Alice encrypts the file with a fresh **file key** (AES-256-GCM) → ciphertext + authentication tag.
 2. The file key is wrapped with ECIES for each recipient's **trusted** public key (identified by its fingerprint).
@@ -42,6 +42,8 @@ vault_cli.py -> src/vault/cli.py (menu) -> src/vault/app.py (use cases) -> crypt
                                                                          -> replay_guard.py   (freshness, replay cache)
                                                                          -> errors.py         (specific exceptions)
 ```
+
+More diagrams (AES-GCM internals, hybrid encryption, send and receive flows, key lifecycle) are in [`docs/diagrams/`](docs/diagrams/README.md).
 
 **Trust boundaries:** each user's local environment (`vault_home/users/<name>/`: keystores, contacts, replay cache) is trusted; the shared folder (`vault_home/shared/`) and the published public keys (`vault_home/public/`) are not.
 
@@ -63,6 +65,20 @@ Alternatively, the setup scripts create a virtual environment, install everythin
 sh scripts/setup.sh        # Linux / macOS
 scripts\setup.bat          # Windows
 ```
+
+### Linux notes
+
+On most current Linux distributions (Debian 12+, Ubuntu 23.04+, Fedora, Arch) the command is `python3` instead of `python`, and installing packages system-wide with `pip` is blocked (`externally-managed-environment`). Use a virtual environment, which `scripts/setup.sh` creates for you:
+
+```bash
+sudo apt install python3-venv      # Debian / Ubuntu, only if "venv" is missing
+python3 -m venv .venv
+. .venv/bin/activate               # from now on `python` and `pip` work in this terminal
+pip install -r requirements.txt
+python vault_cli.py
+```
+
+Activate the environment again (`. .venv/bin/activate`) every time you open a new terminal. The `.venv/` folder is ignored by Git.
 
 ## Usage examples
 
@@ -210,7 +226,7 @@ Cryptography/
 │   └── errors.py                        # Exception hierarchy (all are VaultError / ValueError)
 ├── tests/                               # Unit tests (one module at a time)
 │   └── integration/                     # Integration tests (several modules, real files, the menu)
-├── docs/                                # Final and security documentation, D1-D6, images
+├── docs/                                # Final and security documentation, diagrams, D1-D6, images
 ├── examples/                            # example_session.py (non-interactive), demo.py, sample file
 ├── keys/                                # Key handling policy only: private keys are NEVER committed
 ├── scripts/                             # setup.(sh|bat), run_tests.(sh|bat)
