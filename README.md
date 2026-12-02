@@ -1,5 +1,7 @@
 # Cryptography — Secure Digital Document Vault
 
+📄 **Final documentation:** [docs/FINAL_DOCUMENTATION.md](docs/FINAL_DOCUMENTATION.md) · **Security:** [docs/SECURITY.md](docs/SECURITY.md)
+
 Secure File Exchange Platform developed for the Cryptography course (Group 04, Team 07).
 
 <p align="center">
