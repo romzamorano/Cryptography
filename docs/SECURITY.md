@@ -15,7 +15,7 @@ This document summarizes the security of the final system. The complete document
 
 ## 1. Threat model summary
 
-![Architecture and trust boundaries](diagrams/architecture.png)
+![Architecture and trust boundaries](/docs/diagrams/architecture.png)
 
 **System.** Users exchange files through an **untrusted** shared folder or channel. Each user's device (application, keystores, contacts, replay cache) is **trusted**.
 
